@@ -26,6 +26,44 @@ Submitting this form with the default values sends the browser to:
 
 Each control contributes one `name=value` pair. Spaces and special characters are encoded (`John Doe` becomes `John+Doe`).
 
+### Explanation
+
+It doesn't contain any server details. `/action_page.php` is a **relative URL**, and the browser fills in the rest from the **address of the current page**.
+
+If the form is on:
+```
+https://example.com/pages/contact.html
+```
+
+then submitting it sends the request to:
+
+```
+https://example.com/action_page.php?fname=Aman
+```
+
+The scheme (`https`) and host (`example.com`, plus any port) come from the current page. This assumes the page has an input with `name="fname"`, and that no `<base>` tag changes the base address.
+
+| `action` value | Request goes to |
+|---|---|
+| `/action_page.php` | `https://example.com/action_page.php` (from the site root) |
+| `action_page.php` | `https://example.com/pages/action_page.php` (same folder) |
+| `https://other.com/save` | That exact address, on another server |
+
+**What the other parts do**
+- `method="get"` puts the form data in the URL as a query string. Use `post` for passwords or for actions that change data.
+- Only fields with a `name` attribute are sent.
+
+**If you open the HTML file directly** (`file:///C:/...`), there's no web server, so the PHP won't run. You need to serve it from a server with PHP.
+
+**In ASP.NET Core**, the idea is the same, but you point to a controller action instead of a `.php` file:
+
+```html
+<form asp-controller="Home" asp-action="Search" method="get">
+    <input type="text" name="query">
+    <button type="submit">Search</button>
+</form>
+```
+
 ### What happens on submit
 
 1. The user clicks a submit button or presses Enter in a text field.
