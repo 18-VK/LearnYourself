@@ -71,6 +71,50 @@ The scheme (`https`) and host (`example.com`, plus any port) come from the curre
 3. It collects `name=value` pairs from every enabled control that has a `name`.
 4. It sends them to the `action` URL using the `method`, and **loads the server's response as a new page** (unless JavaScript intercepts the submit).
 
+### What if server is on different origin 
+
+Then you give the **full URL** in `action`, because a relative URL always resolves against the current page (or `<base>`).
+
+Say your page is on `http://localhost:5500` and your API is on `https://localhost:7001`:
+
+```html
+<form action="https://localhost:7001/api/login" method="post">
+    <input type="email" name="email">
+    <input type="password" name="password">
+    <button type="submit">Login</button>
+</form>
+```
+
+**A normal form submit isn't blocked by CORS.** The browser sends the request and navigates to the server's response. Your original page never gets to read that response through script.
+
+**JavaScript requests are different.** If you use `fetch` and want to read the response, the server must allow your origin through CORS:
+
+```js
+const res = await fetch("https://localhost:7001/api/login", {
+    method: "POST",
+    body: new FormData(document.querySelector("form"))
+});
+```
+
+In ASP.NET Core:
+
+```csharp
+builder.Services.AddCors(options =>
+    options.AddPolicy("Frontend", policy =>
+        policy.WithOrigins("http://localhost:5500")
+              .AllowAnyHeader()
+              .AllowAnyMethod()));
+
+var app = builder.Build();
+app.UseCors("Frontend");
+```
+
+The form above sends form data, not JSON, so the endpoint should bind it with `[FromForm]`.
+
+**Security note:** because other sites can submit forms to your server, cookie-authenticated apps need **CSRF protection**, such as anti-forgery tokens and `SameSite` cookies. CORS alone doesn't prevent this.
+
+An **origin** is the scheme, host and port together, so `localhost:5500` and `localhost:7001` count as different origins.
+
 ## Form attributes
 
 | Attribute | Values | Default | Purpose |
@@ -109,6 +153,7 @@ The `method` attribute specifies the HTTP method used to submit the form data. T
 **Tip:** Always use POST if the form data contains sensitive or personal information.
 
 > **Note:** POST alone does not encrypt anything. Anyone on the network can read a POST body sent over plain `http://`. Sensitive data needs **POST + HTTPS**.
+
 
 ### The `target` attribute
 
