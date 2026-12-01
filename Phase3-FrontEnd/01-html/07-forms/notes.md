@@ -311,6 +311,29 @@ Adding `disabled` to a `<fieldset>` disables every control inside it.
 
 > **Note:** `multiple` is a boolean attribute, so the demo's `multiple="2"` is the same as plain `multiple`; the `2` does nothing. To show two rows, use `size="2"`.
 
+#### <optgroup>
+
+```html
+ <label for="skill">Choose a skill</label>
+        <select id="skill" name="skill">
+        <option value="">-- Select --</option>
+
+        <optgroup label="Backend">
+            <option value="csharp">C#</option>
+            <option value="aspnet">ASP.NET Core</option>
+        </optgroup>
+
+        <optgroup label="Database">
+            <option value="sqlserver">SQL Server</option>
+            <option value="postgres">PostgreSQL</option>
+        </optgroup>
+
+        <optgroup label="Legacy" disabled>
+            <option value="webforms">Web Forms</option>
+        </optgroup>
+    </select>    
+```
+
 ### `<textarea>`
 
 ```html
