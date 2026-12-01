@@ -79,6 +79,17 @@ With the default route ({controller=Home}/{action=Index}/{id?}), the tag helper 
 ```html
 <form action="/Home/Search" method="get">
  ```   
+ **Note**
+ In production application, we usually prefer to call using Javascript instead.
+
+```js
+const res = await fetch("/api/users", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(Object.fromEntries(new FormData(form)))
+        });
+```
+ 
 ### What happens on submit
 
 1. The user clicks a submit button or presses Enter in a text field.
