@@ -63,7 +63,22 @@ The scheme (`https`) and host (`example.com`, plus any port) come from the curre
     <button type="submit">Search</button>
 </form>
 ```
+It calls the Search action in HomeController. You write asp-controller="Home" without the Controller suffix, and MVC matches it to the class HomeController.
 
+```csharp
+public class HomeController : Controller
+{
+    [HttpGet]
+    public IActionResult Search(string query)
+    {
+        return Content($"You searched for: {query}");
+    }
+}
+```
+With the default route ({controller=Home}/{action=Index}/{id?}), the tag helper renders roughly:
+```html
+<form action="/Home/Search" method="get">
+ ```   
 ### What happens on submit
 
 1. The user clicks a submit button or presses Enter in a text field.
