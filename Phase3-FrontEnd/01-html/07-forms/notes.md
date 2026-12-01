@@ -2,7 +2,7 @@
 
 > HTML · Topic 7 · Demo: [index.html](index.html) · Part 2: [Input types and validation](../08-input-types-and-validation/notes.md) (the `<input>` tag and its types)
 
-An HTML form is used to collect user input. The user input is most often sent to a server for processing: logins, sign-ups, search boxes, checkouts. The demo is a tournament enrolment form that uses most of the common form elements. This note covers the `<form>` element (GET vs POST, the other attributes), labels, `<select>`, `<textarea>`, buttons, submitting with JavaScript and, in the Senior questions, form components and validation at scale. The `<input>` element and its many types are covered in detail in part 2, [Input types and validation](../08-input-types-and-validation/notes.md).
+An HTML form is used to collect user input. The user input is most often sent to a server for processing: logins, sign-ups, search boxes, checkouts. The demo is a tournament enrolment form that uses most of the common form elements. This note covers the `<form>` element (GET vs POST, the other attributes), labels, `<select>`, `<textarea>`, buttons, submitting with JavaScript, uploading files and, in the Senior questions, form components and validation at scale. The `<input>` element and its many types are covered in detail in part 2, [Input types and validation](../08-input-types-and-validation/notes.md).
 
 ## The `<form>` element
 
@@ -378,6 +378,75 @@ form.addEventListener("submit", async (event) => {
 
 On an Express server, `app.use(express.urlencoded({ extended: true }))` puts URL-encoded POST data (a normal HTML form submit) in `req.body`, GET data arrives in `req.query`, and `multipart/form-data` (file uploads, or a `FormData` body sent by `fetch`) needs a library such as `multer`. To send JSON instead, use `body: JSON.stringify(Object.fromEntries(data))` with a `Content-Type: application/json` header and `express.json()` on the server.
 
+## Uploading files
+
+The `<input type="file">` element itself is covered in [Input types and validation](../08-input-types-and-validation/notes.md#file-input). This section is about sending the file to the server.
+
+The form must use `method="post"` and **`enctype="multipart/form-data"`**. Without that `enctype`, only the file's **name** is sent, not its content.
+
+### HTML
+
+```html
+<form action="/api/files" method="post" enctype="multipart/form-data">
+    <input type="text" name="title" required>
+    <input type="file" name="file" accept=".pdf,.jpg,.png" required>
+    <button type="submit">Upload</button>
+</form>
+```
+
+With JavaScript, `FormData` sets this up for you (don't set `Content-Type` yourself):
+
+```js
+await fetch("/api/files", { method: "POST", body: new FormData(form) });
+```
+
+### ASP.NET Core
+
+The file arrives as `IFormFile`. The parameter name must match the input's `name`.
+
+```csharp
+[ApiController]
+[Route("api/files")]
+public class FilesController(IWebHostEnvironment env) : ControllerBase
+{
+    private const long MaxSize = 5 * 1024 * 1024; // 5 MB
+
+    [HttpPost]
+    [RequestSizeLimit(6 * 1024 * 1024)] // leaves room for other form data
+    public async Task<IActionResult> Upload(
+        [FromForm] string title, IFormFile file, CancellationToken ct)
+    {
+        if (file.Length == 0 || file.Length > MaxSize)
+            return BadRequest("File is empty or too large.");
+
+        var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+        if (ext is not (".pdf" or ".jpg" or ".png"))
+            return BadRequest("File type not allowed.");
+
+        var folder = Path.Combine(env.ContentRootPath, "Uploads"); // outside wwwroot
+        Directory.CreateDirectory(folder);
+
+        var storedName = $"{Guid.NewGuid()}{ext}";
+        await using var stream = System.IO.File.Create(Path.Combine(folder, storedName));
+        await file.CopyToAsync(stream, ct);
+
+        // Save title, storedName and original name in the database
+        return Ok(new { storedName });
+    }
+}
+```
+
+For several files, use `<input type="file" name="files" multiple>` and bind to `List<IFormFile> files`.
+
+### For production
+
+- **Don't trust the file name, extension or `ContentType`.** Check the file's signature (first few bytes) too.
+- **Generate your own file name** to avoid overwrites and path traversal.
+- **Store outside `wwwroot`**, or in object storage such as Azure Blob Storage or S3. Containers lose local files when replaced unless you use a volume.
+- **Keep metadata in the database**, with the file itself in storage.
+- **Scan for malware** and require authorization for uploads and downloads.
+- **Stream very large files** with `MultipartReader`, or upload directly to object storage, because `IFormFile` buffers the whole upload first.
+
 ## `<br>` and `<hr>`
 
 ### `<br>` — line break
@@ -506,5 +575,6 @@ Multi-step "username first" flows break association, so include the username on 
 - [MDN: `<textarea>`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/textarea)
 - [MDN: `<fieldset>`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/fieldset)
 - [MDN: `FormData`](https://developer.mozilla.org/en-US/docs/Web/API/FormData)
+- [Microsoft Learn: Upload files in ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/mvc/models/file-uploads)
 - [GOV.UK Design System: Error summary](https://design-system.service.gov.uk/components/error-summary/)
 - [web.dev: Sign-in form best practices](https://web.dev/articles/sign-in-form-best-practices)
