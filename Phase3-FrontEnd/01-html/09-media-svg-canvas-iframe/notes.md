@@ -256,6 +256,71 @@ X-Frame-Options: SAMEORIGIN
 
 To show content from such sites, use their official embed URLs (YouTube's `/embed/`) or simply link to them in a new tab.
 
+**Clickjacking** is when an attacker loads your site in a hidden or transparent `<iframe>` on their page and tricks the user into clicking it. The user thinks they're clicking "Win a prize", but they're really clicking your "Delete account" or "Transfer" button while logged in.
+
+#### Server side (the real fix)
+
+The server tells the browser whether the page may be framed.
+
+**1. `Content-Security-Policy: frame-ancestors`** (modern, preferred)
+```
+Content-Security-Policy: frame-ancestors 'none'
+```
+- `'none'`: nobody can frame the page.
+- `'self'`: only your own origin can.
+- `https://trusted.example.com`: only that origin can.
+
+**2. `X-Frame-Options`** (older, for legacy browsers)
+```
+X-Frame-Options: DENY
+```
+Values are `DENY` or `SAMEORIGIN`. Use both headers together.
+
+**In ASP.NET Core**, add middleware early in the pipeline:
+```csharp
+app.Use(async (context, next) =>
+{
+    context.Response.Headers["Content-Security-Policy"] = "frame-ancestors 'none'";
+    context.Response.Headers["X-Frame-Options"] = "DENY";
+    await next();
+});
+```
+
+For MVC apps, `AddAntiforgery` already sends `X-Frame-Options: SAMEORIGIN` by default on pages that render antiforgery tokens, but don't rely on that as your only defense.
+
+You can also set these headers at the reverse proxy (Nginx, IIS, Azure Front Door), which covers static files too.
+
+**3. Cookies:** set `SameSite=Lax` or `Strict` on auth cookies. Then the framed page often won't carry the user's session, which blunts the attack.
+
+#### Client side (frame-busting)
+
+This is only a **fallback**, because it can be bypassed (for example with the iframe `sandbox` attribute, which disables the page's scripts).
+
+A safer pattern is to hide the page by default and reveal it only if it isn't framed:
+
+```html
+<style>html { display: none; }</style>
+<script>
+if (window.top === window.self) {
+    document.documentElement.style.display = "block";
+} else {
+    window.top.location = window.self.location;
+}
+</script>
+```
+
+If JavaScript is blocked, the page stays hidden, which is the safe outcome.
+
+## Extra defenses
+- **Re-authenticate** (password or OTP) before sensitive actions.
+- **Use confirmation steps** for destructive operations.
+- **Use CSRF tokens**, though they don't stop clickjacking on their own, since the user is making a real click on the real page.
+
+## How to test
+Make a local HTML file with `<iframe src="https://your-site/page"></iframe>`. If your headers work, the browser refuses to render the frame and logs a console error about `frame-ancestors` or `X-Frame-Options`.
+
+**Summary:** rely on `frame-ancestors` plus `X-Frame-Options` on the server, add `SameSite` cookies, and treat JavaScript frame-busting as a backup only.
+
 ### `sandbox`: restricting an embedded page
 
 An empty `sandbox` attribute puts the framed page in a strict jail: it is treated as a unique ("opaque") origin with no access to its own cookies or storage, and it cannot run scripts, submit forms, open pop-ups or navigate your page. You re-enable only what it needs with tokens:
