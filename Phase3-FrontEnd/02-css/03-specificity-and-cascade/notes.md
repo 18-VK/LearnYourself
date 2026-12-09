@@ -256,28 +256,83 @@ CSS now supports nesting rules inside rules, like Sass, without a build step. It
 - **No string concatenation.** In Sass, `.block { &__title { } }` produces `.block__title`. In native CSS, `&` is a whole selector, not text, so this BEM pattern does not work. Write `.block__title` as its own rule.
 - The browser handles nesting itself, so DevTools shows the rules as you wrote them, and the CSS you ship is not inflated by repeated parent selectors.
 
-## `@scope`
+## What @scope is
 
-`@scope` limits rules to a subtree of the DOM, and optionally stops them at an inner boundary (a "donut scope"):
+`@scope` is a CSS at-rule that limits styles to a part of the DOM. You pick a **scope root** (where styling starts) and optionally a **scope limit** (where it stops). This gives local styling without long selectors or naming conventions like BEM.
 
 ```css
-@scope (.card) to (.card__content) {
-  img { border-radius: 8px; }  /* images in a .card, but not inside .card__content */
-  :scope { padding: 1rem; }    /* :scope is the .card itself */
+@scope (.card) {
+  h2 { color: crimson; }
+  p  { font-size: 14px; }
 }
 ```
 
-```html
-<style>
-  @scope {               /* no prelude: scoped to this <style>'s parent element */
-    p { color: gray; }
-  }
-</style>
+Only the `h2` and `p` inside `.card` are styled. Elements outside it are untouched.
+
+### :scope and the scope limit
+
+`:scope` refers to the root itself:
+
+```css
+@scope (.card) {
+  :scope { border: 1px solid #ccc; padding: 12px; }
+  a { color: teal; }
+}
 ```
 
-- The scope root does **not** add specificity: `img` inside `@scope (.card)` is still (0, 0, 1). Writing `:scope` in the selector adds (0, 1, 0) like any pseudo-class; writing `&` adds the specificity of the root selector itself.
-- **Scope proximity** is a new cascade step after specificity: if two scoped rules tie on specificity, the one whose scope root is fewer DOM levels away wins. That fixes the classic "nested light theme inside dark theme" problem, where source order used to decide.
-- The "to" boundary is what BEM naming or CSS Modules cannot express: a component's styles stop where its slotted or user-provided content starts.
+Use `to (...)` to stop styling at a boundary (a "donut scope"):
+
+```css
+@scope (.card) to (.card-footer) {
+  p { color: gray; }  /* p inside .card, but not inside .card-footer */
+}
+```
+
+If the root is omitted inside a `<style>` tag, the scope is the `<style>` element's parent.
+
+### Proximity
+
+When two `@scope` blocks match the same element with **equal specificity**, the rule whose scope root is **closer** to the element wins.
+
+```html
+<div class="light">
+  <p>Paragraph A</p>
+  <div class="dark">
+    <p>Paragraph B</p>
+    <div class="light">
+      <p>Paragraph C</p>
+    </div>
+  </div>
+</div>
+```
+
+```css
+@scope (.light) { p { color: black; background: white; } }
+@scope (.dark)  { p { color: white; background: black; } }
+```
+
+| Paragraph | Scopes that match | Winner | Look |
+| --- | --- | --- | --- |
+| A | `.light` only | `.light` | Black on white |
+| B | `.light` (2 levels up), `.dark` (1 level up) | `.dark` is closer | White on black |
+| C | `.dark` (2 levels up), `.light` (1 level up) | inner `.light` is closer | Black on white |
+
+Without `@scope`, plain selectors such as `.light p` and `.dark p` fall back to source order, so `.dark p` would wrongly win for paragraph C as well.
+
+### Cascade order
+
+1. Importance and origin
+2. Specificity
+3. **Scope proximity**
+4. Source order
+
+Proximity only matters when specificity is tied, and it beats source order.
+
+### Quick facts
+
+- The scope root adds **no** specificity to the selectors inside it.
+- Browser support: Chrome and Edge 118+, Safari 17.4+, Firefox added support more recently. Check caniuse before using it in production.
+
 
 > **Note:** Browser support is the catch. Chromium-based browsers support `@scope` since version 118 (2023) and Safari since 17.4 (2024); Firefox was the last engine to work on it and kept it behind a flag for a long time. Check MDN's compatibility table for the browsers you must support, and treat `@scope` as an enhancement, not your only isolation mechanism.
 
