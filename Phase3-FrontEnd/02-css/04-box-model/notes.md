@@ -155,6 +155,28 @@ The demo uses `border-box`, with the comment: *"this means we are giving a new d
 
 Margin is **never** included in `width`, whichever value you choose.
 
+
+**How It Works**
+
+For ::before to appear on the screen, you must include the content property (even if it is just an empty string "").
+```css
+/* Adds a star before the content of EVERY element */
+*::before {
+  content: "★ ";
+  color: gold;
+}
+```
+Use code with caution.
+If you had <p>Hello</p>, the browser renders it visually as: ★ Hello.
+
+**Common Real-World Use Case**
+
+In practice, developers rarely put text or icons inside *::before because it applies to everything (even <head> or <body> if not careful). Instead, you will almost always see it used in a CSS Reset to fix box-sizing calculations across all elements and their pseudo-elements:
+```css
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+```
 ## Margin Collapse
 
 Top and bottom margins of block elements are sometimes collapsed into a single margin that is equal to the **largest** of the two margins. This does not happen on left and right margins! Only top and bottom (vertical) margins collapse.
