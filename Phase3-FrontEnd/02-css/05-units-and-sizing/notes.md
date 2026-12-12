@@ -6,6 +6,97 @@ Every length in CSS (widths, font sizes, margins) needs a unit, and the unit dec
 
 Sizing in CSS: https://www.codewithharry.com/tutorial/css-size/
 
+## Accessing root of html page 
+
+Use the **`:root`** pseudo-class. It selects the document's root element, which in HTML is `<html>`.
+
+```css
+:root {
+  --primary: #1e90ff;
+  --spacing: 16px;
+  --font: system-ui, sans-serif;
+}
+```
+
+Variables declared on `:root` are available everywhere in the page. Read them with `var()`:
+
+```css
+body {
+  font-family: var(--font);
+}
+
+button {
+  background: var(--primary);
+  padding: var(--spacing);
+}
+
+.card {
+  margin: var(--spacing, 8px);  /* 8px is the fallback if --spacing is missing */
+}
+```
+
+**`:root` vs `html`**
+
+```css
+html  { color: black; }   /* specificity: 0,0,1 */
+:root { color: black; }   /* specificity: 0,1,0 (higher) */
+```
+
+Both target the same element, but `:root` has higher specificity because it is a pseudo-class. This matters when the two rules conflict.
+
+**Override per component or theme**
+
+```css
+:root {
+  --bg: white;
+  --text: #222;
+}
+
+[data-theme="dark"] {
+  --bg: #111;
+  --text: #eee;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+}
+```
+
+Setting `data-theme="dark"` on `<html>` swaps the values for the whole page.
+
+**Dark mode with media query**
+
+```css
+:root { --bg: white; }
+
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #111; }
+}
+```
+
+**Access from JavaScript**
+
+```js
+// Read
+const value = getComputedStyle(document.documentElement)
+  .getPropertyValue('--primary');
+
+// Write
+document.documentElement.style.setProperty('--primary', 'tomato');
+```
+
+**Other uses of `:root`**
+
+```css
+:root {
+  font-size: 16px;   /* base for rem units */
+  scroll-behavior: smooth;
+}
+```
+
+`rem` units are relative to the root element's `font-size`, so changing it here scales everything sized in `rem`.
+
 ## Absolute Units
 
 | Unit | Meaning | Use |
