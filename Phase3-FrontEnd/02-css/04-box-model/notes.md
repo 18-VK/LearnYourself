@@ -238,6 +238,57 @@ Physical properties (`margin-left`, `padding-top`, `width`) name fixed sides of 
 | `max-width` | `max-inline-size` | max width | max width |
 | `text-align: left` | `text-align: start` | left | right |
 
+### Example 
+`margin-left` is a **physical** property (always the left side). `margin-inline-start` is a **logical** property (the start of the text direction).
+
+| | `margin-left` | `margin-inline-start` |
+|---|---|---|
+| Type | Physical | Logical |
+| LTR (English, Hindi) | left | left |
+| RTL (Arabic, Urdu) | **left** | **right** |
+| Follows `dir` / `direction` | No | Yes |
+| Follows `writing-mode` | No | Yes |
+| Browser support | Everywhere | All modern browsers (since about 2020-2021) |
+
+**Example**
+
+```html
+<div dir="ltr"><p class="note">Hello</p></div>
+<div dir="rtl"><p class="note">مرحبا</p></div>
+```
+
+```css
+.note {
+  margin-left: 40px;          /* left in both */
+}
+
+.note {
+  margin-inline-start: 40px;  /* left in LTR, right in RTL */
+}
+```
+
+**Vertical writing modes**
+
+With `writing-mode: vertical-rl`, the inline direction runs top to bottom. Then `margin-inline-start` becomes the **top** margin, while `margin-left` stays on the left.
+
+**Which to use**
+
+- **`margin-left`:** when the spacing is about the screen itself, such as a sidebar that always sits on the left.
+- **`margin-inline-start`:** when the spacing is about reading flow, such as an indent, an icon gap or a list offset. This is the better default for multilingual or RTL-ready sites.
+
+**Mixing them**
+
+If both are set on the same element, the one that comes **later** in the cascade wins, because they map to the same physical side in LTR:
+
+```css
+.box {
+  margin-left: 10px;
+  margin-inline-start: 40px;  /* wins: 40px in LTR */
+}
+```
+
+The same pattern applies to `margin-right` and `margin-inline-end`.
+
 ```css
 .card {
   max-inline-size: 60ch;
