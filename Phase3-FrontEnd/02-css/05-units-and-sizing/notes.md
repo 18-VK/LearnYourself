@@ -321,6 +321,34 @@ h1        { font-size: clamp(1.5rem, 4vw, 3rem); } /* fluid, between a min and a
 
 > **Note:** In `calc()`, the `+` and `-` operators need spaces around them: `calc(100% - 2rem)` works, `calc(100%-2rem)` is invalid.
 
+`clamp()` is a CSS function that picks a value within a range. It takes three arguments:
+
+```css
+clamp(MIN, PREFERRED, MAX)
+```
+
+- The result is **PREFERRED** while it stays between MIN and MAX.
+- If PREFERRED goes below MIN, you get **MIN**.
+- If PREFERRED goes above MAX, you get **MAX**.
+
+It is the same as `max(MIN, min(PREFERRED, MAX))`.
+
+**Fluid font size**
+
+```css
+h1 {
+  font-size: clamp(1.5rem, 4vw, 3rem);
+}
+```
+
+| Viewport width | `4vw` | Result |
+|---|---|---|
+| 320px | 12.8px | `1.5rem` (24px), the minimum |
+| 800px | 32px | 32px, the preferred value |
+| 1600px | 64px | `3rem` (48px), the maximum |
+
+The heading grows with the screen but never gets smaller than 24px or larger than 48px.
+
 ## Demo Walkthrough
 
 | Element | Key CSS | Computed result |
