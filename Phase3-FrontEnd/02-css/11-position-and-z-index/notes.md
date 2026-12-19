@@ -222,6 +222,12 @@ Common things that create a stacking context:
 
 The dropdown appears **behind** `.content`. `.header` created a stacking context with `z-index: 1`, so the dropdown's 9999 only counts inside the header. At the top level, the browser compares `.header` (1) with `.content` (2), and `.content` wins. The fix is to raise `.header` above `.content`, or remove the `z-index` that created the extra context.
 
+.z-index is limited by stacking contexts.
+
+Here, .header creates a stacking context because it’s positioned with a non-`auto` z-index. The .dropdown’s z-index: 9999 only controls its order inside that context. The whole .header context has z-index: 1, so it sits behind .content, whose stacking context has z-index: 2.
+
+So the dropdown can’t rise above .content, no matter how large its own z-index is.
+
 ### Painting order inside one stacking context (back to front)
 
 1. Background and borders of the element that forms the context
