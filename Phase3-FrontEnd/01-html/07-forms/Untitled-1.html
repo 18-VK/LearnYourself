@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+
+<body>
+    <table>
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Ravi</td>
+                <td><button type="button" class="delete-btn" data-id="1" data-name="Ravi">Delete</button></td>
+            </tr>
+            <tr>
+                <td>Neha</td>
+                <td><button type="button" class="delete-btn" data-id="2" data-name="Neha">Delete</button></td>
+            </tr>
+        </tbody>
+    </table>
+
+    <dialog id="deleteDialog" aria-labelledby="deleteTitle" >
+        <form method="dialog">
+            <h2 id="deleteTitle">Delete user?</h2>
+            <p>Delete <strong id="deleteName"></strong>? This cannot be undone.</p>
+            <button value="cancel" autofocus>Cancel</button>
+            <button value="confirm">Delete</button>
+        </form>
+    </dialog>
+    <script>
+        const dialog = document.querySelector("#deleteDialog");
+        let pendingId = null;
+
+        document.querySelectorAll(".delete-btn").forEach(btn => {
+            btn.addEventListener("click", () => {
+                pendingId = btn.dataset.id;
+                document.querySelector("#deleteName").textContent = btn.dataset.name;
+                dialog.showModal();
+            });
+        });
+
+        dialog.addEventListener("close", async () => {
+            if (dialog.returnValue !== "confirm") return;
+
+            const res = await fetch(`/api/users/${pendingId}`, { method: "DELETE" });
+            if (res.ok) {
+                document.querySelector(`[data-id="${pendingId}"]`).closest("tr").remove();
+            } else {
+                alert("Delete failed.");
+            }
+        });
+
+    </script>
+</body>
+
+</html>
