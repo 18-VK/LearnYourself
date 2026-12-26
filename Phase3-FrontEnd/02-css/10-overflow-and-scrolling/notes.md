@@ -209,6 +209,137 @@ Scroll snap makes a scroll container come to rest on defined positions (a card, 
 - Use `mandatory` for carousels whose items are smaller than the container. For full-page vertical sections, prefer `proximity`: with `mandatory`, a section taller than the screen or content that changes height can make parts hard to reach.
 - `scroll-padding-top` on the page's scroll container also stops in-page anchor links from landing under a fixed header; that question is answered in [Headings, links and bookmarks](../../01-html/02-headings-links-bookmarks/notes.md#interview-questions).
 
+### CSS `scroll-padding`: Quick Notes
+
+**What it is**
+A property set on the **scroll container** that insets the area elements scroll into. It stops anchor targets from landing under a sticky header.
+
+**Core usage**
+```css
+html {
+  scroll-padding-top: 80px; /* sticky header height */
+}
+```
+
+**Syntax**
+```css
+scroll-padding: 20px;            /* all sides */
+scroll-padding: 80px 0;          /* vertical | horizontal */
+scroll-padding: 80px 0 20px 0;   /* top right bottom left */
+scroll-padding-top: 80px;
+scroll-padding-inline: 1rem;     /* logical */
+```
+
+**scroll-padding vs scroll-margin**
+- `scroll-padding`: on the container, one rule for all targets
+- `scroll-margin`: on the target element, per-element offset
+
+```css
+section[id] {
+  scroll-margin-top: 80px;
+}
+```
+
+---
+
+## Example 1: Sticky header + anchor links
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>scroll-padding example</title>
+  <style>
+    :root { --header-h: 64px; }
+
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: calc(var(--header-h) + 8px);
+    }
+
+    body { margin: 0; font-family: system-ui, sans-serif; }
+
+    header {
+      position: sticky;
+      top: 0;
+      height: var(--header-h);
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 0 1rem;
+      background: #1f2937;
+      color: #fff;
+    }
+
+    header a { color: #fff; text-decoration: none; }
+
+    section {
+      min-height: 100vh;
+      padding: 2rem 1rem;
+    }
+
+    section:nth-of-type(odd)  { background: #f3f4f6; }
+    section:nth-of-type(even) { background: #e0e7ff; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>My Site</strong>
+    <a href="#about">About</a>
+    <a href="#pricing">Pricing</a>
+    <a href="#contact">Contact</a>
+  </header>
+
+  <section id="about"><h2>About</h2></section>
+  <section id="pricing"><h2>Pricing</h2></section>
+  <section id="contact"><h2>Contact</h2></section>
+</body>
+</html>
+```
+
+Clicking "Pricing" scrolls so the heading sits just below the sticky header. Remove `scroll-padding-top` and it hides behind the header.
+
+## Example 2: Scroll-snap carousel
+
+```html
+<style>
+  .carousel {
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 16px;
+  }
+  .slide {
+    flex: 0 0 80%;
+    height: 160px;
+    background: #c7d2fe;
+    scroll-snap-align: start;
+    border-radius: 8px;
+  }
+</style>
+
+<div class="carousel">
+  <div class="slide">1</div>
+  <div class="slide">2</div>
+  <div class="slide">3</div>
+</div>
+```
+
+Each slide snaps 16px in from the left edge instead of flush against it.
+
+---
+
+**Remember**
+- Put it on `html` for page-level scrolling
+- Use a CSS variable for the header height so values stay in sync
+- Works with anchor links, `scrollIntoView()`, and scroll-snap
+- Does not affect manual user scrolling
+- Pairs well with `scroll-behavior: smooth`
+- Supported in all modern browsers
+
 ## `scrollbar-gutter`: no layout shift when a scrollbar appears
 
 With classic (non-overlay) scrollbars, a scrollbar takes about 15–17px of width. When content grows past the container and the scrollbar appears, everything inside shifts sideways; the same happens to the whole page when a modal locks scrolling and the page scrollbar disappears.

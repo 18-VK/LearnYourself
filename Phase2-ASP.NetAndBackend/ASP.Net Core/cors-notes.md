@@ -12,7 +12,8 @@ An origin = **scheme + host + port**. All of these are different origins:
 
 **CORS is how the server opts in** to letting specific other origins read its responses.
 
-Key points:
+**Key points**
+
 - Enforced **by the browser only**. curl, Postman, mobile apps and server-to-server calls ignore it.
 - The request usually **still reaches the server**. The browser just refuses to hand the response to the page's JS.
 - CORS protects the user's browser, **not your API**. It is not authentication.
@@ -58,7 +59,8 @@ Access-Control-Allow-Origin: https://app.yourdomain.com
 Content-Type: application/json
 ```
 
-The browser compares `Origin` with `Access-Control-Allow-Origin`.
+The browser compares `Origin` with `Access-Control-Allow-Origin`:
+
 - Match: JS receives the data.
 - No match: JS gets a network error, and the console shows "blocked by CORS policy", even though the server responded.
 
@@ -92,7 +94,7 @@ Access-Control-Max-Age: 600
 ```http
 POST /api/tasks HTTP/1.1
 Origin: https://app.yourdomain.com
-Authorization: Bearer eyJ...
+Authorization: Bearer <token>
 Content-Type: application/json
 ```
 
@@ -101,7 +103,8 @@ HTTP/1.1 201 Created
 Access-Control-Allow-Origin: https://app.yourdomain.com
 ```
 
-Notes:
+**Notes**
+
 - The real response **also** needs `Access-Control-Allow-Origin`.
 - `Access-Control-Max-Age` lets the browser skip the preflight for that period (saves a round trip per call).
 
@@ -117,7 +120,7 @@ const res = await fetch('https://api.yourdomain.com/api/tasks', {
   method: 'POST',
   headers: {
     'Content-Type': 'application/json',
-    'Authorization': `Bearer ${token}`
+    'Authorization': `Bearer ${accessToken}`,
   },
   body: JSON.stringify({ title: 'Write notes' })
 });
@@ -131,7 +134,6 @@ fetch('https://api.yourdomain.com/api/tasks/me', {
 });
 ```
 
-You **cannot fix a CORS error from the client**. No header set in JS helps. The server must allow the origin.
 
 ---
 
@@ -170,14 +172,34 @@ app.MapGet("/ping", () => "ok").RequireCors("WebApp");   // minimal API
 
 ## 7. `AllowCredentials` explained
 
-### What "credentials" means
+### Browser side: `credentials: 'include'` (fetch) / `withCredentials: true` (Axios)
 
-In CORS, credentials are things the browser attaches **automatically**:
-- **Cookies** (session cookies, auth cookies)
-- **HTTP authentication** (Basic/Digest)
-- **TLS client certificates**
+By default, a **cross-origin** request from JavaScript does not send cookies and ignores any `Set-Cookie` in the response. Credentials (cookies, HTTP auth, client certificates) must be opted into. Without it:
 
-By default, a cross-origin `fetch` sends **none** of these. The default is `credentials: 'same-origin'`.
+- The auth cookie is not sent, so the API sees an anonymous user and returns 401.
+- Cookies the API sets are discarded, so login never "sticks".
+
+For same-origin requests, `fetch` already sends cookies (the default is `same-origin`), so it's only strictly needed when the SPA and API are on different origins. Many people add it anyway so it keeps working if the setup changes.
+
+### Server side: `AllowCredentials()` in CORS
+
+Once the browser sends credentials cross-origin, the server must explicitly agree, or the browser blocks the response. `AllowCredentials()` makes the server send `Access-Control-Allow-Credentials: true`.
+
+```csharp
+builder.Services.AddCors(o => o.AddPolicy("spa", p => p
+    .WithOrigins("https://app.example.com")   // must be explicit
+    .AllowAnyHeader()
+    .AllowAnyMethod()
+    .AllowCredentials()));
+
+app.UseCors("spa");
+```
+
+**Why it's a deliberate opt-in:** credentialed requests act as the logged-in user, so letting any site make them would be dangerous. The CORS spec therefore enforces extra rules:
+
+- You **cannot** combine `AllowCredentials()` with `AllowAnyOrigin()` (the wildcard `*`). ASP.NET Core throws an error, and browsers reject it too.
+- You must list exact origins with `WithOrigins(...)`.
+- `AllowAnyHeader()`/`AllowAnyMethod()` are fine, but the browser still expects explicit matching for credentialed requests.
 
 ### What `AllowCredentials()` does
 
@@ -242,7 +264,7 @@ policy.SetIsOriginAllowed(origin =>
 
 | Auth style | Need `AllowCredentials`? |
 |---|---|
-| `Authorization: Bearer <JWT>` header set in JS | **No.** A manually set header is not a "credential" in the CORS sense. It only needs to be listed in `WithHeaders("Authorization")`. |
+| `Authorization` header set in JavaScript | **No.** A manually set header is not a credential in the CORS sense. It only needs to be listed in `WithHeaders("Authorization")`. |
 | Cookie-based auth (session or auth cookie) | **Yes.** Plus `credentials: 'include'` on the client. |
 
 If you use JWTs in the `Authorization` header, **leave `AllowCredentials()` off**. Less surface area, and you can use broader origin rules safely for public APIs.
@@ -257,25 +279,119 @@ options.Cookie.SameSite = SameSiteMode.None;
 options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
 ```
 
+### Cross-site, SameSite and Secure
+
+A request is **cross-site** when the page the user is on and the server receiving the request have different registrable domains, no matter who owns them. `SameSite` and `Secure` are attributes on the `Set-Cookie` header, not separate headers:
+
+```http
+Set-Cookie: access_token=eyJ...; HttpOnly; Secure; SameSite=Lax; Path=/
+```
+
+#### Site vs origin
+
+| Term | Meaning | Example |
+|---|---|---|
+| Origin | Scheme + host + port | `https://app.example.com` and `https://api.example.com` are different origins |
+| Site | Scheme + registrable domain (eTLD+1) | Those two URLs are the same site (`example.com`) |
+
+`SameSite` compares sites. CORS compares origins. They are separate browser checks.
+
+#### What the cookie attributes do
+
+| Attribute | Effect |
+|---|---|
+| `SameSite=Strict` | Cookie is never sent on cross-site requests |
+| `SameSite=Lax` | Cookie is sent cross-site only on top-level navigations with safe methods, such as clicking a link or a GET |
+| `SameSite=None` | Cookie is always sent, but the browser requires `Secure` with it |
+| `Secure` | Cookie is sent only over HTTPS (`localhost` is exempt in development) |
+
+`SameSite=Lax` is the browser default.
+
+#### Lax in plain words
+
+Think of the cookie as an ID card. With `Lax`, the browser shows it on a cross-site request only if the user visibly navigated there (clicked a link) and the method only views data (GET). A secret background request from another site does not carry it.
+
+This keeps a user logged in when they follow a link to a site they use, while blocking many CSRF attacks.
+
+| User is on | Request goes to | Cookie sent with Lax? |
+|---|---|---|
+| `myapi.com` | `myapi.com` | Yes (same-site) |
+| `app.myapi.com` | `api.myapi.com` | Yes (same-site) |
+| `evil.com`, JS `fetch` or form POST | `myapi.com` | No |
+| `evil.com`, user clicks a link | `myapi.com` | Yes (top-level navigation + GET) |
+| `myfrontend.com` (your own React app) | `myapi.com` | No (cross-site) |
+
+The last row surprises people: your own frontend and API on different registrable domains are still cross-site, even if you own both domains. With `Lax`, `fetch` calls lose the login cookie and the API can return `401`.
+
+#### Flow 1: the CSRF attack that SameSite blocks
+
+The user is logged in to `bank.com`, then visits `evil.com`, which automatically submits a hidden form:
+
+```html
+<form action="https://bank.com/transfer" method="POST">
+  <input name="to" value="attacker">
+  <input name="amount" value="5000">
+</form>
+<script>document.forms[0].submit()</script>
+```
+
+- With no `SameSite` attribute or with `SameSite=None`, the browser attaches the bank cookie and the transfer succeeds as the user.
+- With `Lax` or `Strict`, this cross-site POST goes out without the cookie and fails.
+- A GET link to `bank.com/dashboard` would carry a `Lax` cookie, so state-changing actions must never use GET.
+
+#### Flow 2: a legitimate cross-site call
+
+An SPA at `https://myapp.com` calls an API at `https://api.otherdomain.com`.
+
+1. The user logs in with `POST https://api.otherdomain.com/login` using `credentials: "include"`.
+2. The API responds with a cookie such as `Set-Cookie: access_token=eyJ...; HttpOnly; Secure; SameSite=None; Path=/`, plus `Access-Control-Allow-Origin: https://myapp.com` and `Access-Control-Allow-Credentials: true`.
+3. Later calls use `fetch("https://api.otherdomain.com/orders", { credentials: "include" })`, and the cookie travels because of `SameSite=None; Secure`.
+4. The server needs CORS set to `.WithOrigins("https://myapp.com").AllowCredentials()`.
+
+All three pieces are required:
+
+- Cookie attributes allow and secure cross-site cookie use.
+- CORS allows credentials and a specific origin.
+- The client sends `credentials: "include"`.
+
+#### Two ways to fix a cross-site setup
+
+| Setup | Preferred configuration |
+|---|---|
+| Same site | Put frontend and API under one domain, such as `app.mysite.com` and `api.mysite.com`, and use `Lax`. Set the cookie `Domain=mysite.com` if it must be shared across subdomains |
+| Different registrable domains | Use `SameSite=None; Secure` plus CORS with credentials, and add antiforgery tokens because `None` re-opens CSRF exposure |
+
+Browsers increasingly block third-party cookies, so a `SameSite=None` setup can break in Safari, Firefox or privacy modes even when it is configured correctly. For authentication shared across unrelated domains, the same-site architecture is usually simpler and safer.
+
 ### Security notes
 
 - Credentialed cross-origin access means the user's browser acts with their login. Allow **only** origins you fully trust.
 - CORS does not stop CSRF for simple requests (the request is still sent with cookies). Use anti-forgery tokens or `SameSite` cookies for cookie-based APIs.
+
+### Related navigation
+
+- [CSRF protection for cookie-based SPAs](<CSRF Protection for Cookie-Based SPA in ASP.NET Core.md>)
+- [Cross-site flow and cookie attributes](#cross-site-samesite-and-secure)
+- [CORS credential configuration](#allowcredentials-explained)
+- [Middleware and server setup](#6-server-side-aspnet-core)
 
 ---
 
 ## 8. Where you need CORS (and where you don't)
 
 **Needed**
+
 - A browser SPA (React / Angular / Vue) on one origin calling an API on another.
 - Local development: React on `localhost:3000` calling your API on `localhost:5001`.
 
 **Not needed**
+
 - Same origin: the API serves the frontend, or a reverse proxy puts both under one host.
 - A dev-server proxy (e.g. Vite/webpack proxy) locally.
 - Mobile apps, server-to-server calls, curl, Postman.
 
 **`*` vs a specific origin**
+
 - `Access-Control-Allow-Origin: *` is fine for public, non-credentialed data.
 - With credentials, `*` is not allowed. Name the exact origin.
 

@@ -2,7 +2,7 @@
 
 > HTML · Topic 7 · Demo: [index.html](index.html) · Part 2: [Input types and validation](../08-input-types-and-validation/notes.md) (the `<input>` tag and its types)
 
-An HTML form is used to collect user input. The user input is most often sent to a server for processing: logins, sign-ups, search boxes, checkouts. The demo is a tournament enrolment form that uses most of the common form elements. This note covers the `<form>` element (GET vs POST, the other attributes), labels, `<select>`, `<textarea>`, buttons, submitting with JavaScript and, in the Senior questions, form components and validation at scale. The `<input>` element and its many types are covered in detail in part 2, [Input types and validation](../08-input-types-and-validation/notes.md).
+An HTML form is used to collect user input. The user input is most often sent to a server for processing: logins, sign-ups, search boxes, checkouts. The demo is a tournament enrolment form that uses most of the common form elements. This note covers the `<form>` element (GET vs POST, the other attributes), labels, `<select>`, `<textarea>`, buttons, submitting with JavaScript, uploading files and, in the Senior questions, form components and validation at scale. The `<input>` element and its many types are covered in detail in part 2, [Input types and validation](../08-input-types-and-validation/notes.md).
 
 ## The `<form>` element
 
@@ -26,12 +26,120 @@ Submitting this form with the default values sends the browser to:
 
 Each control contributes one `name=value` pair. Spaces and special characters are encoded (`John Doe` becomes `John+Doe`).
 
+### Explanation
+
+It doesn't contain any server details. `/action_page.php` is a **relative URL**, and the browser fills in the rest from the **address of the current page**.
+
+If the form is on:
+```
+https://example.com/pages/contact.html
+```
+
+then submitting it sends the request to:
+
+```
+https://example.com/action_page.php?fname=Aman
+```
+
+The scheme (`https`) and host (`example.com`, plus any port) come from the current page. This assumes the page has an input with `name="fname"`, and that no `<base>` tag changes the base address.
+
+| `action` value | Request goes to |
+|---|---|
+| `/action_page.php` | `https://example.com/action_page.php` (from the site root) |
+| `action_page.php` | `https://example.com/pages/action_page.php` (same folder) |
+| `https://other.com/save` | That exact address, on another server |
+
+**What the other parts do**
+- `method="get"` puts the form data in the URL as a query string. Use `post` for passwords or for actions that change data.
+- Only fields with a `name` attribute are sent.
+
+**If you open the HTML file directly** (`file:///C:/...`), there's no web server, so the PHP won't run. You need to serve it from a server with PHP.
+
+**In ASP.NET Core**, the idea is the same, but you point to a controller action instead of a `.php` file:
+
+```html
+<form asp-controller="Home" asp-action="Search" method="get">
+    <input type="text" name="query">
+    <button type="submit">Search</button>
+</form>
+```
+It calls the Search action in HomeController. You write asp-controller="Home" without the Controller suffix, and MVC matches it to the class HomeController.
+
+```csharp
+public class HomeController : Controller
+{
+    [HttpGet]
+    public IActionResult Search(string query)
+    {
+        return Content($"You searched for: {query}");
+    }
+}
+```
+With the default route ({controller=Home}/{action=Index}/{id?}), the tag helper renders roughly:
+```html
+<form action="/Home/Search" method="get">
+ ```   
+ **Note**
+ In production application, we usually prefer to call using Javascript instead.
+
+```js
+const res = await fetch("/api/users", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(Object.fromEntries(new FormData(form)))
+        });
+```
+ 
 ### What happens on submit
 
 1. The user clicks a submit button or presses Enter in a text field.
 2. The browser runs built-in validation (`required`, `pattern`, `type="email"`...). If anything fails, it shows a message and stops.
 3. It collects `name=value` pairs from every enabled control that has a `name`.
 4. It sends them to the `action` URL using the `method`, and **loads the server's response as a new page** (unless JavaScript intercepts the submit).
+
+### What if server is on different origin 
+
+Then you give the **full URL** in `action`, because a relative URL always resolves against the current page (or `<base>`).
+
+Say your page is on `http://localhost:5500` and your API is on `https://localhost:7001`:
+
+```html
+<form action="https://localhost:7001/api/login" method="post">
+    <input type="email" name="email">
+    <input type="password" name="password">
+    <button type="submit">Login</button>
+</form>
+```
+
+**A normal form submit isn't blocked by CORS.** The browser sends the request and navigates to the server's response. Your original page never gets to read that response through script.
+
+**JavaScript requests are different.** If you use `fetch` and want to read the response, the server must allow your origin through CORS:
+
+```js
+const res = await fetch("https://localhost:7001/api/login", {
+    method: "POST",
+    body: new FormData(document.querySelector("form"))
+});
+```
+
+In ASP.NET Core:
+
+```csharp
+builder.Services.AddCors(options =>
+    options.AddPolicy("Frontend", policy =>
+        policy.WithOrigins("http://localhost:5500")
+              .AllowAnyHeader()
+              .AllowAnyMethod()));
+
+var app = builder.Build();
+app.UseCors("Frontend");
+```
+
+The form above sends form data, not JSON, so the endpoint should bind it with `[FromForm]`.
+
+**Security note:** because other sites can submit forms to your server, cookie-authenticated apps need **CSRF protection**, such as anti-forgery tokens and `SameSite` cookies. CORS alone doesn't prevent this.
+
+An **origin** is the scheme, host and port together, so `localhost:5500` and `localhost:7001` count as different origins.
 
 ## Form attributes
 
@@ -71,6 +179,7 @@ The `method` attribute specifies the HTTP method used to submit the form data. T
 **Tip:** Always use POST if the form data contains sensitive or personal information.
 
 > **Note:** POST alone does not encrypt anything. Anyone on the network can read a POST body sent over plain `http://`. Sensitive data needs **POST + HTTPS**.
+
 
 ### The `target` attribute
 
@@ -202,6 +311,29 @@ Adding `disabled` to a `<fieldset>` disables every control inside it.
 
 > **Note:** `multiple` is a boolean attribute, so the demo's `multiple="2"` is the same as plain `multiple`; the `2` does nothing. To show two rows, use `size="2"`.
 
+#### <optgroup>
+
+```html
+ <label for="skill">Choose a skill</label>
+        <select id="skill" name="skill">
+        <option value="">-- Select --</option>
+
+        <optgroup label="Backend">
+            <option value="csharp">C#</option>
+            <option value="aspnet">ASP.NET Core</option>
+        </optgroup>
+
+        <optgroup label="Database">
+            <option value="sqlserver">SQL Server</option>
+            <option value="postgres">PostgreSQL</option>
+        </optgroup>
+
+        <optgroup label="Legacy" disabled>
+            <option value="webforms">Web Forms</option>
+        </optgroup>
+    </select>    
+```
+
 ### `<textarea>`
 
 ```html
@@ -268,6 +400,75 @@ form.addEventListener("submit", async (event) => {
 ```
 
 On an Express server, `app.use(express.urlencoded({ extended: true }))` puts URL-encoded POST data (a normal HTML form submit) in `req.body`, GET data arrives in `req.query`, and `multipart/form-data` (file uploads, or a `FormData` body sent by `fetch`) needs a library such as `multer`. To send JSON instead, use `body: JSON.stringify(Object.fromEntries(data))` with a `Content-Type: application/json` header and `express.json()` on the server.
+
+## Uploading files
+
+The `<input type="file">` element itself is covered in [Input types and validation](../08-input-types-and-validation/notes.md#file-input). This section is about sending the file to the server.
+
+The form must use `method="post"` and **`enctype="multipart/form-data"`**. Without that `enctype`, only the file's **name** is sent, not its content.
+
+### HTML
+
+```html
+<form action="/api/files" method="post" enctype="multipart/form-data">
+    <input type="text" name="title" required>
+    <input type="file" name="file" accept=".pdf,.jpg,.png" required>
+    <button type="submit">Upload</button>
+</form>
+```
+
+With JavaScript, `FormData` sets this up for you (don't set `Content-Type` yourself):
+
+```js
+await fetch("/api/files", { method: "POST", body: new FormData(form) });
+```
+
+### ASP.NET Core
+
+The file arrives as `IFormFile`. The parameter name must match the input's `name`.
+
+```csharp
+[ApiController]
+[Route("api/files")]
+public class FilesController(IWebHostEnvironment env) : ControllerBase
+{
+    private const long MaxSize = 5 * 1024 * 1024; // 5 MB
+
+    [HttpPost]
+    [RequestSizeLimit(6 * 1024 * 1024)] // leaves room for other form data
+    public async Task<IActionResult> Upload(
+        [FromForm] string title, IFormFile file, CancellationToken ct)
+    {
+        if (file.Length == 0 || file.Length > MaxSize)
+            return BadRequest("File is empty or too large.");
+
+        var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+        if (ext is not (".pdf" or ".jpg" or ".png"))
+            return BadRequest("File type not allowed.");
+
+        var folder = Path.Combine(env.ContentRootPath, "Uploads"); // outside wwwroot
+        Directory.CreateDirectory(folder);
+
+        var storedName = $"{Guid.NewGuid()}{ext}";
+        await using var stream = System.IO.File.Create(Path.Combine(folder, storedName));
+        await file.CopyToAsync(stream, ct);
+
+        // Save title, storedName and original name in the database
+        return Ok(new { storedName });
+    }
+}
+```
+
+For several files, use `<input type="file" name="files" multiple>` and bind to `List<IFormFile> files`.
+
+### For production
+
+- **Don't trust the file name, extension or `ContentType`.** Check the file's signature (first few bytes) too.
+- **Generate your own file name** to avoid overwrites and path traversal.
+- **Store outside `wwwroot`**, or in object storage such as Azure Blob Storage or S3. Containers lose local files when replaced unless you use a volume.
+- **Keep metadata in the database**, with the file itself in storage.
+- **Scan for malware** and require authorization for uploads and downloads.
+- **Stream very large files** with `MultipartReader`, or upload directly to object storage, because `IFormFile` buffers the whole upload first.
 
 ## `<br>` and `<hr>`
 
@@ -397,5 +598,6 @@ Multi-step "username first" flows break association, so include the username on 
 - [MDN: `<textarea>`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/textarea)
 - [MDN: `<fieldset>`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/fieldset)
 - [MDN: `FormData`](https://developer.mozilla.org/en-US/docs/Web/API/FormData)
+- [Microsoft Learn: Upload files in ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/mvc/models/file-uploads)
 - [GOV.UK Design System: Error summary](https://design-system.service.gov.uk/components/error-summary/)
 - [web.dev: Sign-in form best practices](https://web.dev/articles/sign-in-form-best-practices)

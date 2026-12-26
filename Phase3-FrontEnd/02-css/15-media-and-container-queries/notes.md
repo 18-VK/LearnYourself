@@ -262,6 +262,66 @@ It takes two steps: mark an ancestor as a container, then write `@container` rul
 
 The same `.card` markup now stacks in a narrow slot and goes side by side in a wide one, on any screen size. Size queries and container query units have been supported in every major browser since 2023.
 
+### How @container Finds Its Container
+
+An @container query looks up the DOM tree from the element being styled and picks the nearest ancestor that is a query container. An element becomes a query container only if you declare it with container-type.
+
+Step 1: Declare a container
+```css
+.card-wrapper {
+  container-type: inline-size;  /* query by width */
+  container-name: card;         /* optional name */
+}
+```
+Shorthand:
+
+```css
+.card-wrapper {
+  container: card / inline-size;
+}
+
+Step 2: Query it
+```css
+@container (min-width: 400px) {
+  .card {
+    display: flex;
+  }
+}
+```
+```html
+<div class="card-wrapper">
+  <div class="card">...</div>
+</div>
+```
+The lookup rules
+
+1. Unnamed query: nearest ancestor container
+
+```css
+@container (min-width: 400px) { ... }
+```
+The browser walks up from the styled element (.card) through its parents and uses the closest ancestor that has a container-type. It never matches the element itself, only ancestors.
+
+2. Named query: nearest ancestor with that name
+
+```css
+@container card (min-width: 400px) { ... }
+```
+It skips containers that don't have the name card and picks the closest one that does.
+
+```html
+<div class="outer" style="container: layout / inline-size">
+  <div class="inner" style="container: card / inline-size">
+    <div class="item">...</div>
+  </div>
+</div>
+```
+```css
+@container layout (min-width: 800px) { .item { ... } }  /* matches .outer */
+@container card (min-width: 400px)   { .item { ... } }  /* matches .inner */
+@container (min-width: 400px)        { .item { ... } }  /* nearest = .inner */
+```
+
 ### `container-type`
 
 | Value | Descendants can query | Containment applied to the element | When to use |

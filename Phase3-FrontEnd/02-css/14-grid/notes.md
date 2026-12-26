@@ -68,6 +68,49 @@ grid-template-columns: repeat(4, minmax(100px, 1fr));     /* 4 flexible columns,
 grid-template-columns: [pehla] 120px [doosra] 100px [t];  /* 2 columns with named lines */
 ```
 
+### CSS 1fr
+
+fr is a fractional unit used in CSS Grid. 1fr means "one share of the available free space" in the grid container.
+
+Basic example
+
+```css
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr; /* three equal columns */
+}
+```
+
+Mixed with fixed sizes
+
+```css
+.layout {
+  display: grid;
+  grid-template-columns: 250px 1fr; /* sidebar fixed, content takes the rest */
+}
+```
+
+Proportional shares
+
+```css
+grid-template-columns: 1fr 2fr 1fr; /* middle column is twice as wide */
+```
+
+Free space is split 1 : 2 : 1, after fixed sizes and gaps are subtracted.
+
+With repeat()
+
+```css
+grid-template-columns: repeat(3, 1fr);
+```
+
+Responsive cards
+
+``css
+grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+```
+Columns are at least 220px and stretch to fill the row.
+
 ### Track sizing values
 
 | Value | Meaning |
@@ -140,9 +183,26 @@ Line names go in square brackets between the track sizes. The demo uses Hindi na
   grid-column: pehla / t;  /* from the first line to the last line: spans both columns */
 }
 ```
+grid-row: 1 / 2: starts at row line 1 and ends at row line 2, so it occupies row 1 only.
+grid-column: pehla / t: starts at line pehla (line 1) and ends at line t (line 3), so it spans both columns.
+
+Equivalent to:
+
+```css
+grid-column: 1 / 3;
+```
+
+Visual result
+        120px        100px
+      +-----------+-----------+
+row 1 |        item-4         |   <- spans both columns
+      +-----------+-----------+
+
+The item is 220px wide (120 + 100), plus any gap between the columns.
 
 - One line can have several names: `[sidebar-end content-start]`.
 - Names make placement readable and survive changes to the number of tracks.
+
 
 > **Note:** In the demo the named-line template is commented out, so the names `pehla` and `t` don't exist while `repeat(4, 80px)` is active. If no line has the name you use, the browser assumes the name refers to implicit lines after the explicit grid and adds extra tracks there. If an item suddenly lands outside your grid, check for a typo in a line name.
 

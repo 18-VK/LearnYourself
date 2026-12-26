@@ -230,6 +230,85 @@ a:hover {
 
 **LVHA order.** All four link states have the same specificity, so the *later* rule wins when several apply. Write them in the order `:link`, `:visited`, `:hover`, `:active` ("LoVe HAte"). If `:hover` came before `:visited`, hovering a visited link would show no change. The demo puts `:visited` before `:link`, which is fine because a link is never both at once; what matters is that `:hover` comes after them.
 
+#### Example 
+
+`:focus-within` matches an element when **it or any of its descendants** has focus. It's useful for styling a container, like a form group, while the user types in a field inside it.
+
+```html
+<div class="field">
+  <label for="email">Email</label>
+  <input id="email" type="email">
+</div>
+```
+
+```css
+.field:focus-within {
+  border: 2px solid dodgerblue;
+  background: #f0f8ff;
+}
+```
+
+When the input is focused, the whole `.field` box gets the highlight, not just the input.
+
+**All three together**
+
+```css
+/* The element itself has focus (mouse click, tap or keyboard) */
+input:focus {
+  outline: 2px solid orange;
+}
+
+/* Only when the browser shows a focus ring (usually keyboard) */
+button:focus-visible {
+  outline: 3px solid dodgerblue;
+}
+
+/* A parent whose child has focus */
+form:focus-within {
+  box-shadow: 0 0 0 3px rgba(30, 144, 255, 0.4);
+}
+```
+
+| Selector | Matches |
+|---|---|
+| `:focus` | The element that has focus, however it got it |
+| `:focus-visible` | The focused element, only when a ring should be shown (mostly keyboard) |
+| `:focus-within` | The element itself or any descendant with focus |
+
+**Tip:** a clicked `<button>` typically matches `:focus` but not `:focus-visible`. So `button:focus-visible` shows a ring for keyboard users without showing one on every mouse click. Don't remove outlines entirely, since keyboard users rely on them.
+
+**What happens**
+
+Mouse click on a button: the button gets focus, so :focus matches. But the browser decides you don't need a ring, because you can already see where you clicked. So :focus-visible does not match.
+Keyboard (Tab key): the button gets focus and the browser decides you need a ring to know where you are. Both :focus and :focus-visible match.
+
+**Why it matters**
+
+If you style with :focus, the ring shows on every mouse click, which many designers find ugly:
+
+```css
+button:focus {
+  outline: 3px solid dodgerblue;  /* shows on click AND on Tab */
+}
+```
+If you style with :focus-visible, the ring shows only for keyboard users:
+
+```css
+button:focus-visible {
+  outline: 3px solid dodgerblue;  /* shows on Tab, not on mouse click */
+}
+```
+"Don't remove outlines entirely"
+
+Some people write this to hide the ring everywhere:
+
+```css
+button:focus {
+  outline: none;  /* bad */
+}
+```
+That makes the page unusable for people who navigate with the Tab key (keyboard users, screen reader users, people with motor disabilities), because they can no longer see which element is focused.
+
 > **Note:** For privacy, browsers only let `:visited` change color-related properties (such as `color`, `background-color`, `border-color`, `outline-color`). Otherwise a page could detect which sites you have visited.
 
 ### Structural pseudo-classes

@@ -185,6 +185,35 @@ Browser DevTools have a visual curve editor: click the small curve icon next to 
   .toast.show { opacity: 0; }   /* where the fade-in starts from */
 }
 ```
+**CSS @starting-style**
+
+@starting-style defines the "before" values for an element's very first render, so a plain transition can animate it without needing a second state. It solves the problem from your last question: nothing to transition from on page load.
+
+Your earlier example, fixed with it
+```css
+.box {
+  width: 50%;
+  height: 50%;
+  background: tomato;
+  transform: translate(50%, 50%);              /* final position */
+  transition: transform 3s 1s ease-in-out;
+
+  @starting-style {
+    transform: translate(0, 0);                /* where it starts on first render */
+  }
+}
+```
+On page load, the box starts at translate(0,0) and transitions to translate(50%, 50%) after the 1s delay. No hover, no class toggle, and no @keyframes.
+
+The same thing written as a standalone block:
+
+```css
+@starting-style {
+  .box {
+    transform: translate(0, 0);
+  }
+}
+```
 
 > **Note:** In a browser that can't transition `display` (Firefox at the time of writing), the toast still appears and disappears correctly, just without the fade. That makes this technique safe as progressive enhancement; check MDN's compatibility table for `transition-behavior` before relying on the animation itself.
 

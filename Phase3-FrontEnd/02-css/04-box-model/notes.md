@@ -155,6 +155,28 @@ The demo uses `border-box`, with the comment: *"this means we are giving a new d
 
 Margin is **never** included in `width`, whichever value you choose.
 
+
+**How It Works**
+
+For ::before to appear on the screen, you must include the content property (even if it is just an empty string "").
+```css
+/* Adds a star before the content of EVERY element */
+*::before {
+  content: "★ ";
+  color: gold;
+}
+```
+Use code with caution.
+If you had <p>Hello</p>, the browser renders it visually as: ★ Hello.
+
+**Common Real-World Use Case**
+
+In practice, developers rarely put text or icons inside *::before because it applies to everything (even <head> or <body> if not careful). Instead, you will almost always see it used in a CSS Reset to fix box-sizing calculations across all elements and their pseudo-elements:
+```css
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+```
 ## Margin Collapse
 
 Top and bottom margins of block elements are sometimes collapsed into a single margin that is equal to the **largest** of the two margins. This does not happen on left and right margins! Only top and bottom (vertical) margins collapse.
@@ -215,6 +237,57 @@ Physical properties (`margin-left`, `padding-top`, `width`) name fixed sides of 
 | `width` / `height` | `inline-size` / `block-size` | width / height | width / height |
 | `max-width` | `max-inline-size` | max width | max width |
 | `text-align: left` | `text-align: start` | left | right |
+
+### Example 
+`margin-left` is a **physical** property (always the left side). `margin-inline-start` is a **logical** property (the start of the text direction).
+
+| | `margin-left` | `margin-inline-start` |
+|---|---|---|
+| Type | Physical | Logical |
+| LTR (English, Hindi) | left | left |
+| RTL (Arabic, Urdu) | **left** | **right** |
+| Follows `dir` / `direction` | No | Yes |
+| Follows `writing-mode` | No | Yes |
+| Browser support | Everywhere | All modern browsers (since about 2020-2021) |
+
+**Example**
+
+```html
+<div dir="ltr"><p class="note">Hello</p></div>
+<div dir="rtl"><p class="note">مرحبا</p></div>
+```
+
+```css
+.note {
+  margin-left: 40px;          /* left in both */
+}
+
+.note {
+  margin-inline-start: 40px;  /* left in LTR, right in RTL */
+}
+```
+
+**Vertical writing modes**
+
+With `writing-mode: vertical-rl`, the inline direction runs top to bottom. Then `margin-inline-start` becomes the **top** margin, while `margin-left` stays on the left.
+
+**Which to use**
+
+- **`margin-left`:** when the spacing is about the screen itself, such as a sidebar that always sits on the left.
+- **`margin-inline-start`:** when the spacing is about reading flow, such as an indent, an icon gap or a list offset. This is the better default for multilingual or RTL-ready sites.
+
+**Mixing them**
+
+If both are set on the same element, the one that comes **later** in the cascade wins, because they map to the same physical side in LTR:
+
+```css
+.box {
+  margin-left: 10px;
+  margin-inline-start: 40px;  /* wins: 40px in LTR */
+}
+```
+
+The same pattern applies to `margin-right` and `margin-inline-end`.
 
 ```css
 .card {
