@@ -153,6 +153,37 @@ FROM Table;
 
 → If Divisor = 0, it becomes NULL instead of throwing an error.
 
+**ISNULL vs NULLIF**
+
+`ISNULL` **replaces** a `NULL` with a value. `NULLIF` **creates** a `NULL` when two values are equal.
+
+| Function | Returns | Example | Result |
+|---|---|---|---|
+| `ISNULL(a, b)` | `b` if `a` is `NULL`, else `a` | `ISNULL(NULL, 'N/A')` | `N/A` |
+| `NULLIF(a, b)` | `NULL` if `a = b`, else `a` | `NULLIF(5, 5)` | `NULL` |
+
+**Common uses**
+
+```sql
+-- Avoid divide-by-zero
+SELECT Total / NULLIF(Qty, 0) AS UnitPrice FROM Sales;
+
+-- Treat empty text as missing
+SELECT ISNULL(NULLIF([address], ''), 'Not provided') AS Address
+FROM Employees;
+```
+
+(`Sales`, `Total` and `Qty` are example names.)
+
+**`ISNULL` vs `COALESCE`:** `COALESCE` is standard SQL and accepts several values. `ISNULL` takes only two, and uses the **first argument's type**, which can cut off text:
+
+```sql
+DECLARE @x VARCHAR(3) = NULL;
+
+SELECT ISNULL(@x, 'Unknown')   AS A,  -- Unk
+       COALESCE(@x, 'Unknown') AS B;  -- Unknown
+```
+
 # EXISTS (Better than IN sometimes)
 
 SELECT Name
