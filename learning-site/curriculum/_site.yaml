@@ -67,6 +67,8 @@ linkOnly:
 # Notes kept out of the site. Each needs a reason; the coverage report lists them.
 # A new note normally needs no entry anywhere (scripts/lib/auto-curriculum.ts places it). List one here to keep it off the site.
 excluded:
+  - file: "Phase2-ASP.NetAndBackend/SQLTutorial/SQL_Tutorial_Complete_Exercise.md"
+    reason: "End-to-end practice exercise for the SQL Server tutorial; intentionally kept separate from lesson content."
   - file: "Git-Github/2.Git commands copy.md"
     reason: "A copy of 2.Git commands.md with one extra line (a YouTube link); the original is mapped (CONTENT_ISSUES Q-87)."
   - file: "InterviewPrep/InterviewPrep/Intro/IntroForInterview.txt"
