@@ -87,6 +87,39 @@ SELECT *
 FROM dbo.GetEmployeesByDept('IT');
 ```
 
+**Can perform insert, update and delete?**
+
+No, a SQL Server function can't insert, update or delete data in real tables. It can only modify table variables declared inside it, as GetHighEarners does with @Result.
+
+Use a stored procedure instead:
+
+```sql
+CREATE OR ALTER PROCEDURE dbo.usp_RaiseSalary
+    @DeptId INT,
+    @Percent DECIMAL(5,2)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    UPDATE dbo.Employees
+    SET Salary = Salary * (1 + @Percent / 100)
+    WHERE DepartmentId = @DeptId;
+END;
+GO
+
+EXEC dbo.usp_RaiseSalary @DeptId = 1, @Percent = 10;
+```
+
+One exception: you can update or delete through an inline function, much like through a view, if it selects from one table without GROUP BY or aggregates:
+
+```sql
+UPDATE f
+SET f.Salary = f.Salary * 1.10
+FROM dbo.GetEmployeesByDept(N'IT') AS f;
+```
+
+The change happens in Employees, made by your UPDATE statement, not by the function. Your average salary function can't be used this way because it groups rows.
+
 ---
 
 ## 4. Multi-Statement Table-Valued Functions
