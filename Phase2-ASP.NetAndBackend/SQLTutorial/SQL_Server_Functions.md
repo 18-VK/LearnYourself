@@ -105,13 +105,40 @@ RETURNS @Result TABLE
 )
 AS
 BEGIN
-    INSERT INTO @Result
+    INSERT INTO @Result`
     SELECT Id, Name, Salary
     FROM Employees
     WHERE Salary > 50000;
 
     RETURN;
 END;
+```
+
+They're the **columns of the table the function returns**, each with its data type:
+
+```sql
+RETURNS @Result TABLE
+(
+    Id INT,                 -- whole number
+    Name NVARCHAR(100),     -- Unicode text, up to 100 characters
+    Salary DECIMAL(10,2)    -- up to 10 digits, 2 after the decimal point
+)
+```
+
+`@Result` is a **table variable**. The function inserts rows into it, and `RETURN` sends them back to the caller.
+
+- **You define the structure** because this is a multi-statement function. An inline function takes it from its `SELECT`.
+- **The `SELECT` must match by position:** `Id`, `Name`, `Salary` go into the three columns in that order.
+- **Types should match `Employees`.** If a name there is longer than 100 characters, the insert can fail with a truncation error.
+- `DECIMAL(10,2)` holds values up to **99,999,999.99**.
+
+Listing the target columns is safer:
+
+```sql
+INSERT INTO @Result (Id, Name, Salary)
+SELECT Id, Name, Salary
+FROM Employees
+WHERE Salary > 50000;
 ```
 
 Use it:
