@@ -96,6 +96,52 @@ Often used for inserting, updating, or processing data with conditional logic.
 Executed explicitly with EXEC or CALL.
 May return datasets, messages, or nothing at all.
 
+## Funtion vs Stored procedure
+
+A **function returns a value** and can be used inside a query. A **stored procedure performs an operation** and is run with `EXEC`.
+
+| | Function | Stored procedure |
+|---|---|---|
+| Called with | `SELECT`, `WHERE`, `APPLY` | `EXEC` |
+| Returns | a value or a table (required) | result sets, `OUTPUT` parameters, integer status (all optional) |
+| Change table data | No | Yes |
+| Transactions | Can't control them | `BEGIN`, `COMMIT`, `ROLLBACK` |
+| `TRY...CATCH` | No | Yes |
+| Temp tables | No (table variables only) | Yes |
+| Call the other | Can't call ordinary procedures | Can call functions |
+
+**Function**
+```sql
+CREATE FUNCTION dbo.fn_OrdersByCustomer (@CustomerId INT)
+RETURNS TABLE
+AS
+RETURN (SELECT Id, Amount FROM dbo.[Order] WHERE CustomerId = @CustomerId);
+GO
+
+SELECT * FROM dbo.fn_OrdersByCustomer(1) WHERE Amount > 50;
+```
+
+**Stored procedure**
+```sql
+CREATE PROCEDURE dbo.usp_AddOrder
+    @Id INT, @CustomerId INT, @Amount DECIMAL(10,2)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    INSERT INTO dbo.[Order] (Id, CustomerId, Amount)
+    VALUES (@Id, @CustomerId, @Amount);
+END;
+GO
+
+EXEC dbo.usp_AddOrder @Id = 105, @CustomerId = 2, @Amount = 90;
+```
+
+**Which to use**
+- **Function:** reusable calculation or filtered data that you want to join or filter further.
+- **Procedure:** inserts, updates, multi-step business logic and transactions.
+
+**Performance:** prefer **inline table-valued functions** like the one above, because the optimizer expands them into the query. Scalar and multi-statement functions can be slow on many rows, although SQL Server 2019+ can inline some scalar ones.
+
 >> Example:
 
 CREATE PROCEDURE AddCustomer
